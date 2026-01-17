@@ -1,0 +1,14 @@
+[package]
+name = "mbox-extract"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.100"
+clap = { version = "4.5.54", features = ["derive"] }
+env_logger = "0.11.8"
+jiff = "0.2.18"
+log = "0.4.29"
+mail-parser = "0.11.1"
+mbox-reader = "0.2.0"
+sanitize-filename = "0.6.0"
