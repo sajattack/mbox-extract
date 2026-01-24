@@ -8,7 +8,7 @@ Paul Sajna <hello@paulsajna.com>
 
 Extracts a mailbox text format file to individual text files per-message, with attachments
 
-Usage: mbox-extract <MBOX_PATH> <OUTPUT_DIR> <FORMAT>
+Usage: mbox-extract [OPTIONS] <MBOX_PATH> <OUTPUT_DIR> <FORMAT>
 
 Arguments:
   <MBOX_PATH>
@@ -26,6 +26,12 @@ Arguments:
           - raw:  Entire message with all headers
 
 Options:
+      --ss <START_DATE_RFC3339>
+          Starting date in rfc3339 format
+
+      --to <END_DATE_RFC3339>
+          Ending date in rfc3339 format
+
   -h, --help
           Print help (see a summary with '-h')
 
@@ -36,19 +42,15 @@ Options:
 ## Example Usage
 ```sh
 # From Cargo
-RUST_LOG=debug cargo run --release -- ./testdata/gmail.mbox ./out raw
+cargo run --release -- ./testdata/gmail.mbox ./out raw
 # From executable
-RUST_LOG=debug mbox-extract ./testdata/gmail.mbox ./out raw
+mbox-extract ./testdata/gmail.mbox ./out raw
 ```
 
-other [log levels](https://docs.rs/log/latest/log/enum.Level.html) may be passed to `RUST_LOG` for less verbose output.
+The `RUST_LOG` environment variable may be used to set the [log levels](https://docs.rs/log/latest/log/enum.Level.html) for different log output verbosity
 other output formats may be used to select different parts of the email.
-
-Currently only debug and info are used.
 
 ### Logging to file
 ```
-RUST_LOG=info ./target/release/mbox-extract  ./testdata/gmail.mbox ./out text 2>&1 | tee  log.txt
+mbox-extract  ./testdata/gmail.mbox ./out text 2>&1 | tee  log.txt
 ```
-other [log levels](https://docs.rs/log/latest/log/enum.Level.html) may be passed to `RUST_LOG` for more verbose output.
-other output formats may be used to select different parts of the email.

@@ -2,7 +2,7 @@ use mbox_reader::MboxFile;
 use mail_parser::{MessageParser, DateTime, MimeHeaders};
 use sanitize_filename::sanitize;
 use env_logger;
-use log::{info, debug, warn};
+use log::{info, warn};
 use jiff::Timestamp;
 
 use std::{fs, io::Write, path::{Path, PathBuf}, str::FromStr, time::SystemTime};
@@ -64,25 +64,58 @@ struct Args {
     output_dir: String,
     /// Output format
     format: Format,
+    /// Starting date in rfc3339 format
+    #[arg(long="ss")]
+    start_date_rfc3339: Option<String>,
+    /// Ending date in rfc3339 format
+    #[arg(long="to")]
+    end_date_rfc3339: Option<String>,
 }
 
 fn main() -> Result<(), anyhow::Error> {
-    env_logger::init();
+    let env = env_logger::Env::default()
+        .filter_or("RUST_LOG", "info");
+    env_logger::Builder::from_env(env).init();
+
 
     let args = Args::parse();
     info!("Parsing mbox file: {0}", args.mbox_path);
     let mbox_file = MboxFile::from_file(Path::new(&args.mbox_path))?;
     let total = mbox_file.iter().count();
+
+
+    let start_date = if let Some(start_date) = args.start_date_rfc3339 && let Some(start_date) = DateTime::parse_rfc3339(start_date.as_str())
+    {
+        start_date 
+    } else {
+        DateTime::default()
+    };
+
+    let end_date = if let Some(end_date) = args.end_date_rfc3339 && let Some(end_date) = DateTime::parse_rfc3339(end_date.as_str())
+    {
+        end_date 
+    } else {
+        DateTime::from_timestamp(i64::MAX)
+    };
+
+    let parser = MessageParser::new();
+
     for (pos, entry) in mbox_file.iter().enumerate() {
+        let pos = pos+1;
         let message_data = entry.message().unwrap();
-        let parser = MessageParser::new();
         let parsed = parser.parse(message_data).unwrap();
-        let text = parsed.body_text(0).unwrap_or(std::borrow::Cow::Borrowed(""));
-        let raw = parsed.raw_message();
-        let html = parsed.body_html(0).unwrap_or(std::borrow::Cow::Borrowed(""));
         let date_default = DateTime::default();
         let date = parsed.date().unwrap_or(&date_default);
         if date.eq(&date_default) { warn!("No date parsed for message {pos}"); }
+        if *date < start_date || *date > end_date {
+            continue;
+        }
+
+        info!("Message {:09}/{:09}", pos, total);
+
+        let text = parsed.body_text(0).unwrap_or(std::borrow::Cow::Borrowed(""));
+        let raw = parsed.raw_message();
+        let html = parsed.body_html(0).unwrap_or(std::borrow::Cow::Borrowed(""));
         let date_str = date.to_rfc3339();
         let sender = parsed.from().unwrap().as_list().unwrap().first().unwrap();
         let _sender_name = sender.name().unwrap_or("");
@@ -90,8 +123,6 @@ fn main() -> Result<(), anyhow::Error> {
         if sender_address.is_empty() { warn!("No sender parsed for message {pos}"); }
         let subject = parsed.subject().unwrap_or("");
         if subject.is_empty() { warn!("No subject parsed for message {pos}"); }
-
-        info!("Message {:09}/{:09}", pos+1, total);
 
         let mut path = PathBuf::new();
         path.push(&args.output_dir);
@@ -105,7 +136,7 @@ fn main() -> Result<(), anyhow::Error> {
         file_path.push(safe_filename.clone());
 
         let file_path_str = file_path.to_str().unwrap();
-        debug!("{file_path_str}");
+        info!("Saved to {file_path_str}");
 
         let mut file = fs::File::create(file_path)?;
         let body = match args.format {
@@ -120,6 +151,7 @@ fn main() -> Result<(), anyhow::Error> {
         file.set_modified(SystemTime::from(ts))?;
 
         for (pos, attachment) in parsed.attachments().enumerate() {
+            let pos = pos+1;
             let mut path = PathBuf::new();
             path.push(&args.output_dir);
             path.push("Inbox");
@@ -133,7 +165,7 @@ fn main() -> Result<(), anyhow::Error> {
             path.push(sanitize(filename));
 
             let file_path_str = path.to_str().unwrap();
-            debug!("{file_path_str}");
+            info!("Attachment {pos} saved to {file_path_str}");
 
             let mut attachment_file = fs::File::create(path)?;
             attachment_file.write_all(attachment.contents())?;
