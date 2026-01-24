@@ -73,6 +73,9 @@ struct Args {
 }
 
 fn main() -> Result<(), anyhow::Error> {
+    let date_default = DateTime::default();
+    let date_max = DateTime::from_timestamp(i64::MAX);
+
     let env = env_logger::Env::default()
         .filter_or("RUST_LOG", "info");
     env_logger::Builder::from_env(env).init();
@@ -83,19 +86,18 @@ fn main() -> Result<(), anyhow::Error> {
     let mbox_file = MboxFile::from_file(Path::new(&args.mbox_path))?;
     let total = mbox_file.iter().count();
 
-
     let start_date = if let Some(start_date) = args.start_date_rfc3339 && let Some(start_date) = DateTime::parse_rfc3339(start_date.as_str())
     {
         start_date 
     } else {
-        DateTime::default()
+        date_default
     };
 
     let end_date = if let Some(end_date) = args.end_date_rfc3339 && let Some(end_date) = DateTime::parse_rfc3339(end_date.as_str())
     {
         end_date 
     } else {
-        DateTime::from_timestamp(i64::MAX)
+        date_max
     };
 
     let parser = MessageParser::new();
@@ -104,7 +106,6 @@ fn main() -> Result<(), anyhow::Error> {
         let pos = pos+1;
         let message_data = entry.message().unwrap();
         let parsed = parser.parse(message_data).unwrap();
-        let date_default = DateTime::default();
         let date = parsed.date().unwrap_or(&date_default);
         if date.eq(&date_default) { warn!("No date parsed for message {pos}"); }
         if *date < start_date || *date > end_date {
@@ -148,7 +149,10 @@ fn main() -> Result<(), anyhow::Error> {
         file.write_all(body)?;
         
         let ts: Timestamp = date.to_rfc3339().parse().unwrap_or_default();
-        file.set_modified(SystemTime::from(ts))?;
+        if ts != Timestamp::default()
+        {
+            file.set_modified(SystemTime::from(ts))?;
+        }
 
         for (pos, attachment) in parsed.attachments().enumerate() {
             let pos = pos+1;
@@ -171,7 +175,10 @@ fn main() -> Result<(), anyhow::Error> {
             attachment_file.write_all(attachment.contents())?;
 
             let ts: Timestamp = date.to_rfc3339().parse().unwrap_or_default();
-            attachment_file.set_modified(SystemTime::from(ts))?;
+            if ts != Timestamp::default()
+            {
+                attachment_file.set_modified(SystemTime::from(ts))?;
+            }
         }
     }
     Ok(())
