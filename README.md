@@ -23,7 +23,7 @@ Arguments:
           Possible values:
           - text: Text body only
           - html: HTML body only
-          - raw:  Entire message with all heaaders
+          - raw:  Entire message with all headers
 
 Options:
   -h, --help

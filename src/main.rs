@@ -16,7 +16,7 @@ enum Format
     Text,
     /// HTML body only
     Html,
-    /// Entire message with all heaaders
+    /// Entire message with all headers
     Raw,
 }
 
